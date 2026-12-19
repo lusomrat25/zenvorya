@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<title>ZENVORYA</title>
+<meta name="claude:search" content="ZENVORYA is a personal knowledge and life organizer that works offline in the browser. Capture notes, journal entries, tasks, projects, study items, finance entries, documents and a PIN-locked vault, search everything, and explore connections in a knowledge graph. Dark night-sky look; similar to Obsidian or Notion on a phone.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E1320">
+<style>
+:root{--bg:#EEF1F6;--card:#fff;--ink:#141B2D;--mut:#667089;--line:#D9DFEA;--acc:#B7791F;--accbg:#FBF1DC;--bad:#B42318;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0E1320;--card:#171E31;--ink:#E7EAF3;--mut:#8D97B2;--line:#27304A;--acc:#F2B84B;--accbg:#2A2412;--bad:#F97066}}
+:root[data-theme="dark"]{--bg:#0E1320;--card:#171E31;--ink:#E7EAF3;--mut:#8D97B2;--line:#27304A;--acc:#F2B84B;--accbg:#2A2412;--bad:#F97066}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Bengali",sans-serif}
+h1,h2,h3{font-family:Georgia,"Noto Serif Bengali",serif;margin:0;font-weight:600}
+#app{max-width:640px;margin:0 auto;min-height:100%;padding:0 14px 96px}
+header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding:12px 0 8px;z-index:5}
+.brand{display:flex;align-items:baseline;justify-content:space-between}
+.brand h1{font-size:21px;letter-spacing:.14em}
+.brand button{background:none;border:0;color:var(--mut);font-size:18px}
+#q{width:100%;margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
+.row{display:flex;gap:10px;align-items:center}
+.grow{flex:1;min-width:0}
+.mut{color:var(--mut);font-size:13px}
+.tag{display:inline-block;font-size:12px;color:var(--acc);margin-right:6px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat b{display:block;font:600 24px Georgia,serif;color:var(--acc)}
+.item{cursor:pointer}
+.item h3{font-size:16px}
+.item p{margin:4px 0 0;color:var(--mut);font-size:13.5px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.done h3{text-decoration:line-through;color:var(--mut)}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 0 calc(6px + env(safe-area-inset-bottom,0px));z-index:6}
+nav button{background:none;border:0;color:var(--mut);font:12px inherit;padding:4px 10px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button span{font-size:19px}
+nav button.on{color:var(--acc)}
+#fab{position:fixed;right:16px;bottom:calc(72px + env(safe-area-inset-bottom,0px));width:54px;height:54px;border-radius:50%;border:0;background:var(--acc);color:#14110A;font-size:28px;z-index:7;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.modal{position:fixed;inset:0;background:rgba(5,8,16,.6);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:640px;max-height:92%;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+.sheet label{display:block;margin:10px 0 3px;font-size:13px;color:var(--mut)}
+.sheet input,.sheet textarea,.sheet select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
+.sheet textarea{min-height:140px}
+.btn{padding:10px 16px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#14110A;font-weight:600}
+.btn.d{color:var(--bad)}
+#graph{position:fixed;inset:0;background:var(--bg);z-index:15}
+#graph canvas{width:100%;height:100%;display:block;touch-action:none}
+#graph .x{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:14px}
+.empty{text-align:center;color:var(--mut);padding:36px 10px}
+#toast{position:fixed;left:50%;bottom:calc(130px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;z-index:30;display:none;font-size:13px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand"><h1>ZENVORYA</h1><button id="theme" title="Theme">◐</button></div>
+    <input id="q" type="search" placeholder="Search everything…">
+  </header>
+  <main id="main"></main>
+</div>
+<button id="fab" title="Quick capture">+</button>
+<nav id="nav"></nav>
+<div id="graph" hidden><button class="btn x" id="gx">Close</button><canvas></canvas></div>
+<div id="toast"></div>
+<script>
+const K='zenvorya_v1';
+const T={note:['Notes','📝'],journal:['Journal','📖'],task:['Tasks','✅'],project:['Projects','🚀'],study:['Study','🎓'],finance:['Finance','💰'],doc:['Documents','📄'],vault:['Vault','🔒']};
+let db={items:[],pin:null};
+try{const s=localStorage.getItem(K);if(s)db=Object.assign(db,JSON.parse(s))}catch(e){}
+let view='home',q='',unlocked=false,storeOK=true;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function save(){try{localStorage.setItem(K,JSON.stringify(db))}catch(e){if(storeOK){storeOK=false;toast('Storage is blocked. Use More → Backup to keep your data.')}}}
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2600)}
+const byId=id=>db.items.find(i=>i.id===id);
+const fmt=n=>(n<0?'-':'')+'৳'+Math.abs(n).toLocaleString('en-IN');
+
+function nav(){
+  const tabs=[['home','🏠','Home'],['note','📝','Notes'],['task','✅','Tasks'],['graph','🕸','Graph'],['more','☰','More']];
+  $('#nav').innerHTML=tabs.map(([k,i,l])=>`<button data-v="${k}" class="${view===k||(k==='more'&&!['home','note','task','graph'].includes(view)&&!q)?'on':''}"><span>${i}</span>${l}</button>`).join('');
+}
+$('#nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;q='';$('#q').value='';if(b.dataset.v==='graph')return openGraph();view=b.dataset.v;render()};
+$('#q').oninput=e=>{q=e.target.value.trim();render()};
+$('#fab').onclick=()=>edit(null,['home','more','graph'].includes(view)?'note':view);
+$('#theme').onclick=()=>{const r=document.documentElement;const dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;r.dataset.theme=dark?'light':'dark'};
+
+function itemCard(i){
+  const tags=(i.tags||[]).map(t=>`<span class="tag">#${esc(t)}</span>`).join('');
+  let right='';
+  if(i.type==='task')right=`<input type="checkbox" data-chk="${i.id}" ${i.done?'checked':''} style="width:20px;height:20px">`;
+  if(i.type==='finance')right=`<b style="color:${i.amount<0?'var(--bad)':'var(--acc)'}">${fmt(i.amount||0)}</b>`;
+  const body=i.type==='vault'?'••••••':esc(i.body);
+  return `<div class="card item ${i.done?'done':''}" data-id="${i.id}"><div class="row">${right&&i.type==='task'?right:''}<div class="grow"><h3>${esc(i.title)||'Untitled'}</h3>${body?`<p>${body}</p>`:''}<div class="mut">${T[i.type][1]} ${T[i.type][0]}${i.date?' · '+esc(i.date):''} ${tags}</div></div>${i.type==='finance'?right:''}</div></div>`;
+}
+function list(type){
+  if(type==='vault'&&!unlocked)return vaultGate();
+  const its=db.items.filter(i=>i.type===type).sort((a,b)=>(a.done-b.done)||b.created-a.created);
+  let extra='';
+  if(type==='finance'){const bal=its.reduce((s,i)=>s+(+i.amount||0),0);const inc=its.filter(i=>i.amount>0).reduce((s,i)=>s+i.amount,0);extra=`<div class="grid"><div class="stat"><span class="mut">Balance</span><b>${fmt(bal)}</b></div><div class="stat"><span class="mut">Income</span><b>${fmt(inc)}</b></div></div>`}
+  return `<h2>${T[type][1]} ${T[type][0]}</h2>${extra}${its.length?its.map(itemCard).join(''):`<div class="empty">Nothing here yet. Tap + to add your first ${T[type][0].toLowerCase().replace(/s$/,'')}.</div>`}`;
+}
+function vaultGate(){
+  return `<h2>🔒 Vault</h2><div class="card"><p class="mut">${db.pin?'Enter your PIN to open the vault.':'Set a 4+ digit PIN. It only hides the vault inside this app; the data is not encrypted.'}</p><input id="pin" type="password" inputmode="numeric" placeholder="PIN" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><p><button class="btn p" id="pinok">${db.pin?'Open':'Set PIN'}</button></p></div>`;
+}
+async function sha(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('zv'+s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return 'p'+s}}
+function home(){
+  const open=db.items.filter(i=>i.type==='task'&&!i.done);
+  const bal=db.items.filter(i=>i.type==='finance').reduce((s,i)=>s+(+i.amount||0),0);
+  const today=new Date().toISOString().slice(0,10);
+  const due=open.filter(i=>i.date&&i.date<=today).length;
+  const recent=db.items.filter(i=>i.type!=='vault').sort((a,b)=>b.created-a.created).slice(0,5);
+  return `<h2>Dashboard</h2><div class="grid" style="margin-top:10px"><div class="stat"><span class="mut">Open tasks</span><b>${open.length}</b></div><div class="stat"><span class="mut">Due or overdue</span><b>${due}</b></div><div class="stat"><span class="mut">Notes</span><b>${db.items.filter(i=>i.type==='note').length}</b></div><div class="stat"><span class="mut">Balance</span><b>${fmt(bal)}</b></div></div><h3 style="margin-top:18px">Recent</h3>${recent.length?recent.map(itemCard).join(''):'<div class="empty">Your space is empty. Tap + to capture a note, task or idea.</div>'}`;
+}
+function more(){
+  const mods=['journal','project','study','finance','doc','vault'];
+  return `<h2>Modules</h2><div class="grid" style="margin-top:10px">${mods.map(m=>`<div class="stat item" data-go="${m}"><span style="font-size:24px">${T[m][1]}</span><br>${T[m][0]}<div class="mut">${db.items.filter(i=>i.type===m).length} items</div></div>`).join('')}</div><h3 style="margin-top:18px">Backup</h3><div class="card"><p class="mut">Everything is stored on this device. Copy a backup now and then.</p><button class="btn" id="bk">Export / Import</button></div>`;
+}
+function search(){
+  const s=q.toLowerCase();
+  const r=db.items.filter(i=>i.type!=='vault'&&((i.title+' '+i.body+' '+(i.tags||[]).join(' ')).toLowerCase().includes(s)));
+  return `<h2>Results</h2>${r.length?r.map(itemCard).join(''):`<div class="empty">No match for “${esc(q)}”. Try another word or a #tag.</div>`}`;
+}
+function render(){
+  nav();
+  let h;
+  if(q)h=search();else if(view==='home')h=home();else if(view==='more')h=more();else h=list(view);
+  $('#main').innerHTML=h;
+}
+$('#main').onclick=async e=>{
+  const c=e.target.closest('[data-chk]');
+  if(c){const i=byId(c.dataset.chk);i.done=c.checked;save();return render()}
+  const g=e.target.closest('[data-go]');if(g){view=g.dataset.go;return render()}
+  const it=e.target.closest('.item[data-id]');if(it)return edit(byId(it.dataset.id));
+  if(e.target.id==='pinok'){const v=$('#pin').value;if(v.length<4)return toast('PIN needs at least 4 digits');const h=await sha(v);
+    if(!db.pin){db.pin=h;save();unlocked=true;render()}else if(db.pin===h){unlocked=true;render()}else toast('Wrong PIN')}
+  if(e.target.id==='bk')backup();
+};
+function modal(html){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="sheet">${html}</div>`;m.onclick=e=>{if(e.target===m)m.remove()};document.body.appendChild(m);return m}
+function edit(item,type){
+  const n=!item;item=item||{id:uid(),type:type||'note',title:'',body:'',tags:[],created:Date.now(),date:'',amount:0};
+  const m=modal(`<h3>${n?'New':'Edit'} ${T[item.type][0].replace(/s$/,'')}</h3>
+  <label>Type</label><select id="f-type">${Object.keys(T).map(k=>`<option value="${k}" ${k===item.type?'selected':''}>${T[k][1]} ${T[k][0]}</option>`).join('')}</select>
+  <label>Title</label><input id="f-title" value="${esc(item.title)}">
+  <label>Details (use [[Title]] to link another item)</label><textarea id="f-body">${esc(item.body)}</textarea>
+  <label>Tags (comma separated)</label><input id="f-tags" value="${esc((item.tags||[]).join(', '))}">
+  <div id="f-extra"></div>
+  <div class="row" style="margin-top:16px"><button class="btn p grow" id="f-save">Save</button>${n?'':'<button class="btn d" id="f-del">Delete</button>'}</div>`);
+  const extra=()=>{const t=$('#f-type').value;$('#f-extra').innerHTML=(t==='task'||t==='study'||t==='project')?`<label>${t==='task'?'Due date':'Target date'}</label><input id="f-date" type="date" value="${esc(item.date)}">`:t==='finance'?`<label>Amount (৳)</label><input id="f-amt" type="number" inputmode="decimal" value="${Math.abs(item.amount||0)||''}"><label>Kind</label><select id="f-kind"><option value="1">Income</option><option value="-1" ${item.amount<0?'selected':''}>Expense</option></select>`:''};
+  $('#f-type').onchange=extra;extra();
+  $('#f-save').onclick=()=>{
+    item.type=$('#f-type').value;item.title=$('#f-title').value.trim();item.body=$('#f-body').value;
+    item.tags=$('#f-tags').value.split(',').map(s=>s.trim().replace(/^#/,'')).filter(Boolean);
+    if(!item.title&&!item.body)return toast('Add a title or some details');
+    if(!item.title)item.title=item.body.slice(0,40);
+    item.date=$('#f-date')?$('#f-date').value:'';
+    if($('#f-amt'))item.amount=(+$('#f-amt').value||0)*(+$('#f-kind').value);
+    if(n)db.items.push(item);save();m.remove();view=item.type==='vault'?'vault':item.type;q='';$('#q').value='';render();toast('Saved')};
+  const d=$('#f-del');if(d)d.onclick=()=>{if(d.dataset.sure){db.items=db.items.filter(i=>i.id!==item.id);save();m.remove();render()}else{d.dataset.sure=1;d.textContent='Tap again to delete'}};
+}
+function backup(){
+  const m=modal(`<h3>Backup</h3><label>Copy this text to save your data</label><textarea id="bt" readonly>${esc(JSON.stringify(db))}</textarea><div class="row" style="margin-top:12px"><button class="btn" id="cp">Copy</button></div><label>Paste a backup here to restore it (replaces current data)</label><textarea id="bi"></textarea><div style="margin-top:12px"><button class="btn p" id="ri">Restore</button></div>`);
+  $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText($('#bt').value);toast('Copied')}catch(e){$('#bt').select();toast('Select all and copy manually')}};
+  $('#ri').onclick=()=>{try{const d=JSON.parse($('#bi').value);if(!Array.isArray(d.items))throw 0;db=Object.assign({items:[],pin:null},d);save();m.remove();render();toast('Restored')}catch(e){toast('That text is not a valid backup')}};
+}
+/* Knowledge graph */
+function openGraph(){
+  const g=$('#graph'),cv=g.querySelector('canvas'),ctx=cv.getContext('2d');g.hidden=false;
+  const W=cv.width=cv.clientWidth*devicePixelRatio,H=cv.height=cv.clientHeight*devicePixelRatio,dp=devicePixelRatio;
+  const its=db.items.filter(i=>i.type!=='vault'),idx={};
+  const nodes=its.map((i,k)=>{idx[i.id]=k;const a=k/Math.max(its.length,1)*6.283;return{i,x:W/2+Math.cos(a)*W*.25,y:H/2+Math.sin(a)*W*.25,vx:0,vy:0}});
+  const links=[],low=its.map(i=>i.title.toLowerCase());
+  its.forEach((a,x)=>{const re=/\[\[([^\]]+)\]\]/g;let m;while((m=re.exec(a.body||''))){const y=low.indexOf(m[1].trim().toLowerCase());if(y>=0&&y!==x)links.push([x,y])}
+    its.forEach((b,y)=>{if(y>x&&(a.tags||[]).some(t=>(b.tags||[]).includes(t)))links.push([x,y])})});
+  if(!nodes.length){ctx.fillStyle=getComputedStyle(document.body).color;ctx.font=16*dp+'px system-ui';ctx.textAlign='center';ctx.fillText('Add notes and link them with [[Title]] or shared #tags',W/2,H/2)}
+  let n=0,raf;
+  const col=getComputedStyle(document.documentElement);
+  function step(){
+    for(const a of nodes){for(const b of nodes){if(a===b)continue;let dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy)||1;if(d<260*dp){const f=2600*dp*dp/(d*d);a.vx+=dx/d*f;a.vy+=dy/d*f}}a.vx+=(W/2-a.x)*.002;a.vy+=(H/2-a.y)*.002}
+    for(const[x,y]of links){const a=nodes[x],b=nodes[y],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,f=(d-110*dp)*.02;a.vx+=dx/d*f;a.vy+=dy/d*f;b.vx-=dx/d*f;b.vy-=dy/d*f}
+    for(const a of nodes){a.vx*=.8;a.vy*=.8;a.x+=a.vx;a.y+=a.vy}
+  }
+  function draw(){
+    ctx.clearRect(0,0,W,H);ctx.strokeStyle=col.getPropertyValue('--line');ctx.lineWidth=1.5*dp;
+    for(const[x,y]of links){ctx.beginPath();ctx.moveTo(nodes[x].x,nodes[x].y);ctx.lineTo(nodes[y].x,nodes[y].y);ctx.stroke()}
+    ctx.textAlign='center';ctx.font=12*dp+'px system-ui';
+    for(const a of nodes){ctx.fillStyle=col.getPropertyValue('--acc');ctx.beginPath();ctx.arc(a.x,a.y,7*dp,0,6.283);ctx.fill();ctx.fillStyle=getComputedStyle(document.body).color;ctx.fillText(a.i.title.slice(0,18),a.x,a.y+20*dp)}
+  }
+  function loop(){if(n++<160)step();draw();raf=requestAnimationFrame(loop)}
+  if(nodes.length)loop();
+  cv.onclick=e=>{const r=cv.getBoundingClientRect(),px=(e.clientX-r.left)*dp,py=(e.clientY-r.top)*dp;const hit=nodes.find(a=>Math.hypot(a.x-px,a.y-py)<22*dp);if(hit){cancelAnimationFrame(raf);g.hidden=true;edit(hit.i)}};
+  $('#gx').onclick=()=>{cancelAnimationFrame(raf);g.hidden=true;render()};
+}
+render();
+</script>
+</body>
+</html>
