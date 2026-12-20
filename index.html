@@ -129,6 +129,16 @@ nav button.on{color:var(--primary-light)}
 .acc-box .bk-row{margin-bottom:10px}
 .acc-box .bk-row:last-child{margin-bottom:0}
 
+.daygrid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:6px}
+.dayb{background:var(--surface-2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 0;font:inherit;font-size:13px;cursor:pointer}
+.dayb.on{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.daily{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.dcell{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:6px 4px;color:var(--text);font:inherit;cursor:pointer;text-align:center}
+.dcell b{display:block;font-size:14px}
+.dcell small{font-size:11px;color:var(--muted)}
+.dcell.has{border-color:var(--expense)}
+.dcell.has small{color:var(--expense)}
+
 /* ---------- Templates (dark ZENVORYA style) ---------- */
 .tp-page{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:14px;background-image:radial-gradient(rgba(255,255,255,.03) 1px,transparent 1.2px);background-size:16px 16px;animation:up .45s ease both;min-height:70vh}
 .tp-title{font-weight:800;font-size:21px;margin:6px 0 12px;position:relative;display:inline-block;color:var(--primary-light);isolation:isolate}
@@ -260,7 +270,8 @@ const CATS=[
  ['Home','বাড়ি','🏠','#C084FC'],['Gift','উপহার','🎁','#EC4899'],['Donate','দান','❤','#14B8A6'],
  ['Baby','শিশু','●','#38BDF8'],['Vegetable','সবজি','🥬','#16A34A'],['Fruit','ফল','🍎','#DC2626']
 ];
-const catOf=name=>CATS.find(c=>c[0]===name)||['Other','অন্যান্য','?','#666'];
+const INC_CATS=[['Salary','বেতন','💼','#C084FC'],['Freelance','ফ্রিল্যান্স','💻','#0EA5E9']];
+const catOf=name=>CATS.find(c=>c[0]===name)||INC_CATS.find(c=>c[0]===name)||['Other','অন্যান্য','?','#666'];
 const TX=[
  {c:'Food',a:350,d:'2026-12-20',n:['দুপুরের খাবার','Lunch']},
  {c:'Telephone',a:200,d:'2026-12-19',n:['মোবাইল রিচার্জ','Mobile recharge']},
@@ -312,7 +323,7 @@ $('#entry').addEventListener('click',e=>{if(e.target.id==='entry')closeModal()})
 /* ============ Finance helpers ============ */
 function txRow(t,withDel){
   const c=catOf(t.c), inc=isInc(t);
-  return `<div class="tx"><i style="background:${c[3]}">${c[2]}</i>
+  return `<div class="tx" data-lp="tx|${t.id}"><i style="background:${c[3]}">${c[2]}</i>
     <div class="g"><div>${catLabel(t.c)}</div><small>${txLabel(t)} · ${t.d}</small></div>
     <b class="${inc?'income-c':'expense-c'}">${inc?'+':'-'}${money(t.a)}</b></div>`;
 }
@@ -358,7 +369,7 @@ function marginChart(pts){
     <line x1="0" y1="${H-P}" x2="${W}" y2="${H-P}" stroke="#2A2438"/>
     <path d="${d}" fill="none" stroke="#C084FC" stroke-width="2"/>${dots}</svg>`;
 }
-function profitCard(){
+function profitCardOld(){
   const pts=marginSeries();
   if(!pts.length)return `<div class="empty">${bi('এখনও হিসাব নেই','No data yet')}</div>`;
   const cur=pts[pts.length-1].m,prev=pts.length>1?pts[pts.length-2].m:cur,diff=cur-prev;
@@ -425,13 +436,13 @@ function saveTodoItem(id){
 function deleteTodo(id){todos=todos.filter(x=>x.id!==id);todoAnim=false;saveTodos();closeModal();render()}
 
 /* ============ Expense entry ============ */
-function openExpense(){
+function openExpense(preset){
   openModal(`<div class="sheet">
     <h3>${bi('নতুন খরচ','New expense')}</h3>
     <label>${bi('ক্যাটাগরি','Category')}</label>
-    <select id="ec">${CATS.map(c=>`<option value="${c[0]}">${c[2]} ${c[0]}</option>`).join('')}</select>
+    <select id="ec">${catOptions('',false)}</select>
     <label>${bi('পরিমাণ (৳)','Amount (৳)')}</label><input id="ea" type="number" inputmode="decimal">
-    <label>${bi('তারিখ','Date')}</label><input id="ed" type="date" value="2026-12-20">
+    <label>${bi('তারিখ','Date')}</label>${(()=>{const d=preset||(isoD(new Date()).startsWith(selMonth())?isoD(new Date()):selMonth()+'-01');return dayPicker(d.slice(0,7),d,'ed')})()}
     <label>${bi('নোট','Note')}</label><input id="en" type="text">
     <button class="save" onclick="saveExpense()">${bi('সেভ','Save')}</button>
     <button class="chip" style="width:100%;margin-top:8px" onclick="closeModal()">${bi('বাতিল','Cancel')}</button>
@@ -442,7 +453,7 @@ function saveExpense(){
   const a=+$('#ea').value;
   if(!(a>0)){toast(lang==='bn'?'সঠিক পরিমাণ লিখুন':'Enter a valid amount');return}
   const c=$('#ec').value,note=$('#en').value.trim()||c;
-  TX.push({c,a,d:$('#ed').value||'2026-12-20',n:[note,note]});
+  TX.push({id:uid(),c,a,d:$('#ed').value||'2026-12-20',n:[note,note]});
   saveTX();
   closeModal();render();toast(lang==='bn'?'সেভ হয়েছে':'Saved');
 }
@@ -529,6 +540,574 @@ $('#bkpick').addEventListener('change',e=>{
   };
   r.readAsText(f);
 });
+
+/* ============ Period, filter, export, edit and delete ============ */
+let period={from:'2026-12-01',to:'2026-12-31'};
+let flt={type:'all',cat:'all',q:''};
+const pad2=n=>String(n).padStart(2,'0');
+const isoD=d=>d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
+function monthRange(ym){const [y,m]=ym.split('-').map(Number);return{from:ym+'-01',to:ym+'-'+pad2(new Date(y,m,0).getDate())}}
+function prevRange(p){
+  const f=new Date(p.from+'T00:00:00'),t=new Date(p.to+'T00:00:00');
+  const days=Math.round((t-f)/864e5)+1;
+  const pt=new Date(f);pt.setDate(pt.getDate()-1);
+  const pf=new Date(pt);pf.setDate(pf.getDate()-days+1);
+  return{from:isoD(pf),to:isoD(pt)};
+}
+function sumRange(p,type){return TX.filter(t=>t.d>=p.from&&t.d<=p.to&&(type==='income')===isInc(t)).reduce((s,t)=>s+t.a,0)}
+function balUpTo(end){return TX.filter(t=>t.d<=end).reduce((s,t)=>s+(isInc(t)?t.a:-t.a),0)}
+function periodStats(p){return{bal:balUpTo(p.to),inc:sumRange(p,'income'),exp:sumRange(p,'expense')}}
+function periodLabel(){
+  const a=period.from,b=period.to,full=monthRange(a.slice(0,7));
+  if(a===full.from&&b===full.to)return new Date(a+'T00:00:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'});
+  return a+' → '+b;
+}
+function filteredTx(){
+  return TX.filter(t=>t.d>=period.from&&t.d<=period.to
+    &&(flt.type==='all'||(flt.type==='income')===isInc(t))
+    &&(flt.cat==='all'||t.c===flt.cat)
+    &&(!flt.q||matches(t,flt.q))).sort((a,b)=>b.d.localeCompare(a.d));
+}
+
+/* Period picker: a month, or any day range */
+function openPeriod(){
+  openModal(`<div class="sheet"><h3>${bi('তারিখ বাছুন','Choose period')}</h3>
+    <label>${bi('মাস','Month')}</label><input id="pm" type="month" value="${period.from.slice(0,7)}">
+    <button class="save" onclick="applyMonth()">${bi('এই মাস দেখুন','Show this month')}</button>
+    <label>${bi('শুরুর তারিখ','From')}</label><input id="pf" type="date" value="${period.from}">
+    <label>${bi('শেষ তারিখ','To')}</label><input id="pt" type="date" value="${period.to}">
+    <button class="save" onclick="applyRange()">${bi('দিন বেছে দেখুন','Show date range')}</button>
+    <button class="chip" style="width:100%;margin-top:8px" onclick="closeModal()">${bi('বাতিল','Cancel')}</button></div>`);
+}
+function applyMonth(){const ym=$('#pm').value;if(!ym)return toast('মাস বেছে নিন');period=monthRange(ym);closeModal();render()}
+function applyRange(){const f=$('#pf').value,t=$('#pt').value;if(!f||!t||f>t)return toast('সঠিক তারিখ দিন');period={from:f,to:t};closeModal();render()}
+
+/* Filter by type, category and text */
+function openFilter(){
+  openModal(`<div class="sheet"><h3>${bi('ফিল্টার','Filter')}</h3>
+    <label>${bi('ধরন','Type')}</label><select id="ft"><option value="all">All</option><option value="expense">Expense</option><option value="income">Income</option></select>
+    <label>${bi('ক্যাটাগরি','Category')}</label><select id="fc">${catOptions('all',true)}</select>
+    <label>${bi('খোঁজ','Search')}</label><input id="fq" value="${esc(flt.q)}">
+    <button class="save" onclick="applyFilter()">${bi('প্রয়োগ করুন','Apply')}</button>
+    <button class="chip" style="width:100%;margin-top:8px" onclick="resetFilter()">${bi('রিসেট','Reset')}</button></div>`);
+  $('#ft').value=flt.type;$('#fc').value=flt.cat;
+}
+function applyFilter(){flt={type:$('#ft').value,cat:$('#fc').value,q:$('#fq').value.trim()};closeModal();view='reports';render()}
+function resetFilter(){flt={type:'all',cat:'all',q:''};closeModal();render()}
+
+/* Export the current list as CSV or JSON */
+function downloadFile(name,type,text){
+  const b=new Blob([text],{type});const a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+function openExport(){
+  openModal(`<div class="sheet"><h3>${bi('এক্সপোর্ট','Export')}</h3>
+    <div class="lbl">${filteredTx().length} ${bi('টি লেনদেন (বর্তমান তারিখ ও ফিল্টার অনুযায়ী)','transactions (current period and filter)')}</div>
+    <button class="save" onclick="downloadMonth(selMonth(),'pdf')">${bi('এই মাসের PDF','This month PDF')}</button>
+    <button class="save" style="margin-top:8px" onclick="downloadMonth(selMonth(),'jpg')">${bi('এই মাসের JPG','This month JPG')}</button>
+    <button class="save" style="margin-top:8px" onclick="exportCSV()">CSV</button>
+    <button class="save" style="margin-top:8px" onclick="exportJSON()">JSON</button>
+    <button class="chip" style="width:100%;margin-top:8px" onclick="closeModal()">${bi('বন্ধ','Close')}</button></div>`);
+}
+function exportCSV(){
+  const rows=[['date','type','category','amount','note']].concat(filteredTx().map(t=>[t.d,isInc(t)?'income':'expense',t.c,t.a,t.n[0]]));
+  const csv='\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+  downloadFile('zenvorya-'+period.from+'_'+period.to+'.csv','text/csv;charset=utf-8',csv);
+  closeModal();
+}
+function exportJSON(){
+  const data=filteredTx().map(t=>({date:t.d,type:isInc(t)?'income':'expense',category:t.c,amount:t.a,note:t.n[0]}));
+  downloadFile('zenvorya-'+period.from+'_'+period.to+'.json','application/json',JSON.stringify(data,null,2));
+  closeModal();
+}
+
+/* Edit and delete a transaction */
+function openTxEdit(id){
+  if(lpFired){lpFired=false;return}
+  const t=TX.find(x=>x.id===id);if(!t)return;
+  openModal(`<div class="sheet"><h3>${bi('লেনদেন সম্পাদনা','Edit transaction')}</h3>
+    <label>${bi('পরিমাণ (৳)','Amount (৳)')}</label><input id="xa" type="number" inputmode="decimal" value="${t.a}">
+    <label>${bi('ক্যাটাগরি','Category')}</label><select id="xc">${catOptions(t.c,false)}</select>
+    <label>${bi('তারিখ','Date')}</label>${dayPicker(t.d.slice(0,7),t.d,'xd')}
+    <label>${bi('নোট','Note')}</label><input id="xn" value="${esc(t.n[0])}">
+    <button class="save" onclick="saveTxEdit('${id}')">${bi('সেভ','Save')}</button>
+    <button class="chip del" style="width:100%;margin-top:8px" onclick="deleteTx('${id}')">${bi('মুছুন','Delete')}</button>
+    <button class="chip" style="width:100%;margin-top:8px" onclick="closeModal()">${bi('বাতিল','Cancel')}</button></div>`);
+}
+function saveTxEdit(id){
+  const t=TX.find(x=>x.id===id);if(!t)return;
+  const a=+$('#xa').value;
+  if(!(a>0))return toast(lang==='bn'?'সঠিক পরিমাণ লিখুন':'Enter a valid amount');
+  const c=$('#xc').value, note=$('#xn').value.trim()||c;
+  Object.assign(t,{a,c,d:$('#xd').value||t.d,n:[note,note],inc:INC_CATS.some(x=>x[0]===c)});
+  saveTX();closeModal();render();toast(lang==='bn'?'সেভ হয়েছে':'Saved');
+}
+function deleteTx(id){
+  const i=TX.findIndex(x=>x.id===id);if(i<0)return;
+  TX.splice(i,1);saveTX();closeModal();render();
+  toast(lang==='bn'?'মুছে ফেলা হয়েছে':'Deleted');
+}
+
+/* Tap a category in the breakdown: its transactions for this period */
+function openCatList(name){
+  const list=TX.filter(t=>t.c===name&&t.d>=period.from&&t.d<=period.to).sort((a,b)=>b.d.localeCompare(a.d));
+  openModal(`<div class="sheet"><h3>${catLabel(name)}</h3>
+    ${list.length?list.map(t=>`<div class="tx" style="cursor:pointer" onclick="openTxEdit('${t.id}')">
+      <i style="background:${catOf(t.c)[3]}">${catOf(t.c)[2]}</i>
+      <div class="g"><div>${txLabel(t)}</div><small>${t.d}</small></div>
+      <b class="${isInc(t)?'income-c':'expense-c'}">${isInc(t)?'+':'-'}${money(t.a)}</b></div>`).join('')
+      :`<div class="empty">${bi('এই সময়ে কিছু নেই','Nothing in this period')}</div>`}
+    <button class="chip" style="width:100%;margin-top:10px" onclick="closeModal()">${bi('বন্ধ','Close')}</button></div>`);
+}
+
+/* Home: period-aware summary */
+function vHomeP(){
+  const cur=periodStats(period), prev=periodStats(prevRange(period));
+  return `
+  <div class="topbar reveal">
+    <button class="chip" onclick="openPeriod()">▦ ${periodLabel()}</button>
+    <button class="chip" onclick="openFilter()">⛉ ${bi('ফিল্টার','Filter')}</button>
+    <button class="chip" onclick="openExport()">⇪ ${bi('এক্সপোর্ট','Export')}</button>
+  </div>
+  <div class="grid2 reveal">
+    ${statCard(bi('মোট ব্যালেন্স','Total Balance'),money(cur.bal),cur.bal,prev.bal,false)}
+    ${statCard(bi('আয়','Income'),money(cur.inc),cur.inc,prev.inc,true)}
+    ${statCard(bi('খরচ','Expenses'),money(cur.exp),cur.exp,prev.exp,false)}
+    ${statCard(bi('সঞ্চয়','Savings'),money(cur.inc-cur.exp),cur.inc-cur.exp,prev.inc-prev.exp,false)}
+  </div>
+  <div class="sec reveal">${bi('লাভের হার','Profit Margin')} <small>${bi('সঞ্চয় হার','Savings rate')}</small></div>
+  <div class="card glow reveal">${profitCard()}</div>`;
+}
+
+/* Reports: period, filter, breakdown (tap to open) and editable list */
+function vReportsP(){
+  const cur=periodStats(period);
+  const bycat={};
+  TX.filter(t=>!isInc(t)&&t.d>=period.from&&t.d<=period.to).forEach(t=>bycat[t.c]=(bycat[t.c]||0)+t.a);
+  const rows=Object.entries(bycat).sort((a,b)=>b[1]-a[1]);
+  const max=Math.max(1,...Object.values(bycat));
+  const list=filteredTx();
+  const active=flt.type!=='all'||flt.cat!=='all'||flt.q;
+  return `
+  <div class="topbar reveal">
+    <button class="chip" onclick="openPeriod()">▦ ${periodLabel()}</button>
+    <button class="chip" onclick="openFilter()">⛉ ${bi('ফিল্টার','Filter')}${active?' •':''}</button>
+    <button class="chip" onclick="openExport()">⇪ ${bi('এক্সপোর্ট','Export')}</button>
+  </div>
+  <div class="grid2 reveal">
+    <div class="card green"><div class="lbl">${bi('আয়','Income')}</div><div class="mid income-c">${money(cur.inc)}</div></div>
+    <div class="card green"><div class="lbl">${bi('খরচ','Expenses')}</div><div class="mid expense-c">${money(cur.exp)}</div></div>
+  </div>
+  <div class="sec reveal">${bi('খরচের বিভাজন','Expense breakdown')} <small>${bi('ট্যাপ করে বিস্তারিত','Tap for details')}</small></div>
+  <div class="card green reveal">${rows.length?rows.map(([n,a])=>{const c=catOf(n);return `
+    <div onclick="openCatList('${n}')" style="cursor:pointer">
+      <div style="display:flex;justify-content:space-between;gap:10px"><span>${c[2]} ${catLabel(n)}</span><span>${money(a)}</span></div>
+      <div class="bar"><span data-w="${(a/max)*100}" style="width:0;background:${c[3]}"></span></div></div>`}).join('')
+    :`<div class="empty">${bi('এই সময়ে খরচ নেই','No expenses in this period')}</div>`}</div>
+  <div class="sec reveal">${bi('লেনদেন','Transactions')} <small>${list.length} ${bi('টি','items')}</small></div>
+  <div class="card green reveal">${list.length?list.map(t=>`<div onclick="openTxEdit('${t.id}')" style="cursor:pointer">${txRow(t)}</div>`).join(''):`<div class="empty">${bi('কিছু নেই','Nothing here')}</div>`}</div>`;
+}
+
+/* ============ Monthly values: manual or automatic ============ */
+let OV={bal:null,inc:{}};
+try{OV=JSON.parse(localStorage.getItem('zenvorya_ov')||'null')||OV;if(!OV.inc)OV.inc={}}catch(e){}
+function saveOV(){try{localStorage.setItem('zenvorya_ov',JSON.stringify(OV))}catch(e){}}
+const selMonth=()=>period.to.slice(0,7);
+const yearOf=()=>period.to.slice(0,4);
+const monthRows=ym=>TX.filter(t=>t.d.startsWith(ym));
+function autoIncome(ym){return monthRows(ym).filter(isInc).reduce((s,t)=>s+t.a,0)}
+function monthExp(ym){return monthRows(ym).filter(t=>!isInc(t)).reduce((s,t)=>s+t.a,0)}
+function monthInc(ym){return OV.inc[ym]!=null?OV.inc[ym]:autoIncome(ym)}
+function monthSav(ym){return monthInc(ym)-monthExp(ym)}
+function monthMargin(ym){const i=monthInc(ym);return i>0?monthSav(ym)/i*100:null}
+function totalBalance(){return OV.bal!=null?OV.bal:balUpTo(period.to)}
+function prevMonth(ym){const [y,m]=ym.split('-').map(Number);const d=new Date(y,m-2,1);return d.getFullYear()+'-'+pad2(d.getMonth()+1)}
+function yearSummary(y){
+  let inc=0,exp=0,sav=0;
+  for(let m=1;m<=12;m++){const ym=y+'-'+pad2(m);const i=monthInc(ym),e=monthExp(ym);if(i||e){inc+=i;exp+=e;sav+=i-e}}
+  return{inc,exp,sav};
+}
+function openEdit(kind){
+  const ym=selMonth();
+  const cur=kind==='bal'?totalBalance():monthInc(ym);
+  openModal(`<div class="sheet"><h3>${kind==='bal'?bi('মোট ব্যালেন্স','Total Balance'):bi('মাসিক আয় ('+ym+')','Monthly income ('+ym+')')}</h3>
+    <label>${bi('পরিমাণ (৳)','Amount (৳)')}</label><input id="ev" type="number" inputmode="decimal" value="${cur}">
+    <button class="save" onclick="saveEdit('${kind}')">${bi('সেভ','Save')}</button>
+    <button class="chip" style="width:100%;margin-top:8px" onclick="resetEdit('${kind}')">${bi('আবার স্বয়ংক্রিয় হিসাবে ফিরুন','Back to automatic')}</button>
+    <button class="chip" style="width:100%;margin-top:8px" onclick="closeModal()">${bi('বাতিল','Cancel')}</button></div>`);
+}
+function saveEdit(kind){
+  const raw=$('#ev').value;
+  if(raw==='')return toast(lang==='bn'?'পরিমাণ লিখুন':'Enter an amount');
+  const v=+raw;
+  if(kind==='bal')OV.bal=v;else OV.inc[selMonth()]=v;
+  saveOV();closeModal();render();toast(lang==='bn'?'সেভ হয়েছে':'Saved');
+}
+function resetEdit(kind){
+  if(kind==='bal')OV.bal=null;else delete OV.inc[selMonth()];
+  saveOV();closeModal();render();
+}
+function openMonthCats(ym){period=monthRange(ym);view='reports';render()}
+
+function vHome(){
+  const ym=selMonth(), pm=prevMonth(ym);
+  const inc=monthInc(ym), exp=monthExp(ym), sav=inc-exp;
+  const pinc=monthInc(pm), pexp=monthExp(pm), psav=pinc-pexp;
+  const bal=totalBalance(), pbal=balUpTo(pm+'-31');
+  const ys=yearSummary(yearOf());
+  return `
+  <div class="topbar reveal">
+    <button class="chip" onclick="openPeriod()">▦ ${periodLabel()}</button>
+    <button class="chip" onclick="openFilter()">⛉ ${bi('ফিল্টার','Filter')}</button>
+    <button class="chip" onclick="openExport()">⇪ ${bi('এক্সপোর্ট','Export')}</button>
+  </div>
+  <div class="grid2 reveal">
+    <div onclick="openEdit('bal')" style="cursor:pointer">${statCard(bi('মোট ব্যালেন্স (ট্যাপ করে বদলান)','Total Balance (tap to edit)'),money(bal),bal,pbal,false)}</div>
+    <div onclick="openEdit('inc')" style="cursor:pointer">${statCard(bi('মাসিক আয় (ট্যাপ করে বদলান)','Monthly Income (tap to edit)'),money(inc),inc,pinc,true)}</div>
+    ${statCard(bi('মাসিক খরচ','Monthly Expenses'),money(exp),exp,pexp,false)}
+    ${statCard(bi('মাসিক সঞ্চয়','Monthly Savings'),money(sav),sav,psav,false)}
+  </div>
+  <div class="card reveal" style="margin-top:12px">
+    <div class="lbl">${bi('বছরের হিসাব','Year summary')} · ${yearOf()}</div>
+    <div class="grid2" style="margin-top:8px">
+      <div><div class="lbl">${bi('আয়','Income')}</div><div class="mid income-c">${money(ys.inc)}</div></div>
+      <div><div class="lbl">${bi('মোট সেভিং','Total savings')}</div><div class="mid">${money(ys.sav)}</div></div>
+    </div>
+  </div>
+  <div class="sec reveal">${bi('লাভের হার','Profit Margin')} <small>${bi('সঞ্চয় হার','Savings rate')}</small></div>
+  <div class="card glow reveal">${profitCard()}</div>`;
+}
+
+function profitCard(){
+  const ym=selMonth(), y=yearOf();
+  const m=monthMargin(ym);
+  const pts=[];
+  for(let i=1;i<=12;i++){const k=y+'-'+pad2(i);const mg=monthMargin(k);if(mg!==null)pts.push({d:k,m:mg})}
+  if(m===null)return `<div class="empty">${bi('এই মাসে আয় নেই','No income this month')}</div>`;
+  return `<div style="display:flex;gap:12px;align-items:center">
+    <div style="min-width:110px">
+      <div class="lbl">${ym}</div>
+      <div class="big" style="margin-top:6px">${m.toFixed(0)}<span style="font-size:16px"> %</span></div>
+      <div class="sub">${bi('আয়ের কত % জমল','Saved from income')}</div>
+    </div>
+    <div style="flex:1;min-width:0">${pts.length>1?marginChart(pts):''}</div></div>`;
+}
+
+function vReports(){
+  const ym=selMonth(), y=yearOf();
+  const inc=monthInc(ym), exp=monthExp(ym), sav=inc-exp;
+  const ys=yearSummary(y);
+  const months=[];
+  for(let i=1;i<=12;i++){const k=y+'-'+pad2(i);const e=monthExp(k);if(e)months.push([k,e])}
+  const max=Math.max(1,...months.map(x=>x[1]));
+  const list=monthRows(ym).filter(t=>(flt.type==='all'||(flt.type==='income')===isInc(t))&&(flt.cat==='all'||t.c===flt.cat)&&(!flt.q||matches(t,flt.q))).sort((a,b)=>b.d.localeCompare(a.d));
+  const active=flt.type!=='all'||flt.cat!=='all'||flt.q;
+  return `
+  <div class="topbar reveal">
+    <button class="chip" onclick="openPeriod()">▦ ${ym}</button>
+    <button class="chip" onclick="openFilter()">⛉ ${bi('ফিল্টার','Filter')}${active?' •':''}</button>
+    <button class="chip" onclick="openExport()">⇪ ${bi('এক্সপোর্ট','Export')}</button>
+  </div>
+  <div class="grid2 reveal">
+    <div class="card green" onclick="openEdit('inc')" style="cursor:pointer"><div class="lbl">${bi('মাসিক আয় (ট্যাপ করে বদলান)','Monthly income (tap to edit)')}</div><div class="mid income-c">${money(inc)}</div></div>
+    <div class="card green"><div class="lbl">${bi('মাসিক খরচ','Monthly expenses')}</div><div class="mid expense-c">${money(exp)}</div></div>
+    <div class="card green"><div class="lbl">${bi('মাসিক সঞ্চয়','Monthly savings')}</div><div class="mid">${money(sav)}</div></div>
+    <div class="card green"><div class="lbl">${bi('বছরের সঞ্চয়','Year savings')} ${y}</div><div class="mid">${money(ys.sav)}</div></div>
+  </div>
+  <div class="sec reveal">${bi('মাসভিত্তিক খরচ','Monthly expenses')} <small>${y}</small></div>
+  <div class="card green reveal">${months.length?months.map(([k,e])=>`
+    <div onclick="openMonthCats('${k}')" style="cursor:pointer;margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between"><span>${k}</span><span>${money(e)}</span></div>
+      <div class="bar"><span data-w="${(e/max)*100}" style="width:0;background:var(--primary)"></span></div></div>`).join('')
+    :`<div class="empty">${bi('এই বছরে খরচ নেই','No expenses this year')}</div>`}</div>
+  ${dailyBlock(ym)}
+  <div class="sec reveal">${bi('লেনদেন','Transactions')} <small>${ym} · ${list.length} ${bi('টি','items')}</small></div>
+  <div class="card green reveal">${list.length?list.map(t=>`<div onclick="openTxEdit('${t.id}')" style="cursor:pointer">${txRow(t)}</div>`).join(''):`<div class="empty">${bi('এই মাসে কিছু নেই','Nothing this month')}</div>`}</div>
+  <div class="lbl" style="text-align:center;margin-top:8px">${bi('মাস শেষে PDF ও JPG স্বয়ংক্রিয়ভাবে ডাউনলোড হবে','PDF and JPG download automatically after month end')}</div>`;
+}
+
+/* ---- Monthly report image (JPG) and PDF, made on the phone ---- */
+function drawReport(ym){
+  const c=document.createElement('canvas');c.width=1000;c.height=1414;
+  const x=c.getContext('2d'), F='"Noto Sans Bengali",Arial,sans-serif';
+  x.fillStyle='#ffffff';x.fillRect(0,0,c.width,c.height);
+  let y=90;
+  x.fillStyle='#090711';x.font='bold 48px '+F;x.fillText('ZENVORYA',60,y);
+  y+=50;x.fillStyle='#555555';x.font='28px '+F;x.fillText('Monthly report · '+ym,60,y);
+  y+=70;
+  const inc=monthInc(ym),exp=monthExp(ym),sav=inc-exp,mg=monthMargin(ym);
+  const lines=[['Income',money(inc)],['Expenses',money(exp)],['Savings',money(sav)],['Savings rate',mg===null?'-':mg.toFixed(1)+'%']];
+  x.font='30px '+F;
+  lines.forEach(([a,b])=>{x.fillStyle='#333333';x.textAlign='left';x.fillText(a,60,y);x.textAlign='right';x.fillText(b,940,y);y+=50});
+  y+=30;x.textAlign='left';x.fillStyle='#090711';x.font='bold 34px '+F;x.fillText('Expenses by category',60,y);y+=50;
+  const byc={};monthRows(ym).filter(t=>!isInc(t)).forEach(t=>byc[t.c]=(byc[t.c]||0)+t.a);
+  x.font='28px '+F;
+  Object.entries(byc).sort((a,b)=>b[1]-a[1]).forEach(([n,v])=>{
+    x.fillStyle='#333333';x.textAlign='left';x.fillText(n,60,y);x.textAlign='right';x.fillText(money(v),940,y);y+=42;
+  });
+  y+=30;x.textAlign='left';x.fillStyle='#090711';x.font='bold 34px '+F;x.fillText('Transactions',60,y);y+=50;
+  x.font='24px '+F;
+  monthRows(ym).sort((a,b)=>a.d.localeCompare(b.d)).forEach(t=>{
+    if(y>1370)return;
+    x.fillStyle=isInc(t)?'#15803d':'#333333';x.textAlign='left';x.fillText(t.d+'   '+t.c,60,y);
+    x.textAlign='right';x.fillText((isInc(t)?'+':'-')+money(t.a),940,y);y+=36;
+  });
+  x.textAlign='left';
+  return c;
+}
+const canvasJpg=c=>new Promise(r=>c.toBlob(r,'image/jpeg',0.92));
+async function pdfFromCanvas(c){
+  const jpg=new Uint8Array(await (await canvasJpg(c)).arrayBuffer());
+  const W=c.width,H=c.height,pw=595,ph=842,enc=new TextEncoder();
+  const parts=[],offs={};let len=0;
+  const push=v=>{const b=typeof v==='string'?enc.encode(v):v;parts.push(b);len+=b.length};
+  const obj=(n,body)=>{offs[n]=len;push(n+' 0 obj\n'+body+'\nendobj\n')};
+  push('%PDF-1.4\n');
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+pw+' '+ph+'] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
+  offs[4]=len;
+  push('4 0 obj\n<< /Type /XObject /Subtype /Image /Width '+W+' /Height '+H+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\nstream\n');
+  push(jpg);push('\nendstream\nendobj\n');
+  const content='q '+pw+' 0 0 '+ph+' 0 0 cm /Im0 Do Q';
+  obj(5,'<< /Length '+content.length+' >>\nstream\n'+content+'\nendstream');
+  const xref=len;
+  let x='xref\n0 6\n0000000000 65535 f \n';
+  for(let i=1;i<=5;i++)x+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
+  x+='trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';
+  push(x);
+  return new Blob(parts,{type:'application/pdf'});
+}
+function downloadBlob(name,blob){
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+async function downloadMonth(ym,type){
+  const c=drawReport(ym);
+  const blob=type==='pdf'?await pdfFromCanvas(c):await canvasJpg(c);
+  downloadBlob('zenvorya-'+ym+'.'+type,blob);
+}
+/* Month-end reports: when online, save PDF and JPG for every finished month not yet saved */
+const RPT_KEY='zenvorya_reports';
+function reportsDone(){try{return JSON.parse(localStorage.getItem(RPT_KEY)||'[]')}catch(e){return[]}}
+async function autoMonthReports(){
+  if(!navigator.onLine)return;
+  const now=isoD(new Date()).slice(0,7);
+  const done=reportsDone();
+  const months=[...new Set(TX.map(t=>t.d.slice(0,7)))].filter(m=>m<now&&!done.includes(m)).sort();
+  for(const ym of months){
+    try{
+      await downloadMonth(ym,'pdf');
+      await downloadMonth(ym,'jpg');
+      done.push(ym);localStorage.setItem(RPT_KEY,JSON.stringify(done));
+    }catch(e){break}
+  }
+}
+
+/* ============ Day picker, daily expenses, custom categories, long-press delete ============ */
+/* Day picker: tap a day number (1 to last day of the month) */
+function dayPicker(ym,selIso,inputId){
+  const days=new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate();
+  const cells=[];
+  for(let d=1;d<=days;d++){
+    const iso=ym+'-'+pad2(d);
+    cells.push(`<button type="button" class="dayb ${iso===selIso?'on':''}" onclick="pickDay('${inputId}','${iso}',this)">${d}</button>`);
+  }
+  return `<input type="hidden" id="${inputId}" value="${selIso}"><div class="daygrid">${cells.join('')}</div>`;
+}
+function pickDay(id,iso,btn){
+  $('#'+id).value=iso;
+  btn.parentElement.querySelectorAll('.dayb').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+}
+
+/* Daily expenses for the month: one cell per day */
+function dailyBlock(ym){
+  const days=new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate();
+  const tot={};
+  monthRows(ym).filter(t=>!isInc(t)).forEach(t=>tot[t.d]=(tot[t.d]||0)+t.a);
+  return `<div class="sec reveal">${bi('দিন অনুযায়ী খরচ','Daily expenses')} <small>${ym} · 1–${days}</small></div>
+  <div class="card green reveal"><div class="daily">${[...Array(days)].map((_,i)=>{
+    const iso=ym+'-'+pad2(i+1), v=tot[iso]||0;
+    return `<button class="dcell ${v?'has':''}" onclick="openDay('${iso}')"><b>${i+1}</b><small>${v?money(v):'–'}</small></button>`;
+  }).join('')}</div></div>`;
+}
+function openDay(iso){
+  const all=TX.filter(t=>t.d===iso).sort((a,b)=>(isInc(a)?1:0)-(isInc(b)?1:0));
+  const tot=all.filter(t=>!isInc(t)).reduce((s,t)=>s+t.a,0);
+  openModal(`<div class="sheet"><h3>${iso}</h3>
+    <div class="lbl">${bi('এই দিনের খরচ','Expenses this day')}: <b>${money(tot)}</b></div>
+    ${all.length?all.map(t=>`<div onclick="openTxEdit('${t.id}')" style="cursor:pointer">${txRow(t)}</div>`).join('')
+      :`<div class="empty">${bi('এই দিনে কিছু নেই','Nothing this day')}</div>`}
+    <button class="save" onclick="openExpense('${iso}')">+ ${bi('এই দিনে খরচ যোগ','Add expense for this day')}</button>
+    <button class="chip" style="width:100%;margin-top:8px" onclick="closeModal()">${bi('বন্ধ','Close')}</button></div>`);
+}
+
+/* Custom categories: add a short name from any category list */
+const CUSTOM_KEY='zenvorya_cats';
+function loadCustomOld(){
+  try{JSON.parse(localStorage.getItem(CUSTOM_KEY)||'[]').forEach(c=>{if(!CATS.some(x=>x[0]===c[0]))CATS.push(c)})}catch(e){}
+  if(!CATS.some(x=>x[0]==='Others'))CATS.push(['Others','অন্যান্য','📌','#94A3B8']);
+}
+function addCategoryOld(name){
+  const n=name.trim().slice(0,20);
+  if(!n)return null;
+  if(![...CATS,...INC_CATS].some(x=>x[0]===n)){
+    const c=[n,n,'🏷','#94A3B8'];
+    CATS.push(c);
+    try{const a=JSON.parse(localStorage.getItem(CUSTOM_KEY)||'[]');a.push(c);localStorage.setItem(CUSTOM_KEY,JSON.stringify(a))}catch(e){}
+  }
+  return n;
+}
+function catOptionsOld(sel,withAll){
+  return (withAll?'<option value="all">All</option>':'')+
+    [...CATS,...INC_CATS].map(c=>`<option value="${esc(c[0])}" ${c[0]===sel?'selected':''}>${esc(c[0])}</option>`).join('')+
+    '<option value="__new__">+ নতুন ক্যাটাগরি / New category</option>';
+}
+document.addEventListener('change',e=>{
+  const el=e.target;
+  if(!el.matches||!el.matches('select'))return;
+  if(el.value==='__manage__'){el.value=el.id==='fc'?'all':CATS[0][0];return openCatManager()}
+  if(el.value!=='__new__')return;
+  openNewCat(el.id,el.id==='fc');
+  el.value=el.id==='fc'?'all':CATS[0][0];
+});
+
+/* ============ Category manager and long-press ============ */
+const CATDEL_KEY='zenvorya_catdel';
+function hiddenCats(){try{return JSON.parse(localStorage.getItem(CATDEL_KEY)||'[]')}catch(e){return[]}}
+function removeCatFrom(arr,name){const i=arr.findIndex(c=>c[0]===name);if(i>=0)arr.splice(i,1)}
+function loadCustom(){
+  hiddenCats().forEach(n=>{removeCatFrom(CATS,n);removeCatFrom(INC_CATS,n)});
+  try{JSON.parse(localStorage.getItem(CUSTOM_KEY)||'[]').forEach(c=>{if(![...CATS,...INC_CATS].some(x=>x[0]===c[0]))CATS.push(c)})}catch(e){}
+  if(!CATS.some(x=>x[0]==='Others'))CATS.push(['Others','অন্যান্য','📌','#94A3B8']);
+}
+function addCategory(name){
+  const n=name.trim().slice(0,20);
+  if(!n)return null;
+  if(![...CATS,...INC_CATS].some(x=>x[0]===n)){
+    const c=[n,n,'🏷','#94A3B8'];
+    CATS.push(c);
+    try{const a=JSON.parse(localStorage.getItem(CUSTOM_KEY)||'[]');a.push(c);localStorage.setItem(CUSTOM_KEY,JSON.stringify(a))}catch(e){}
+  }
+  try{localStorage.setItem(CATDEL_KEY,JSON.stringify(hiddenCats().filter(x=>x!==n)))}catch(e){}
+  return n;
+}
+function catOptions(sel,withAll){
+  return (withAll?'<option value="all">All</option>':'')+
+    [...CATS,...INC_CATS].map(c=>`<option value="${esc(c[0])}" ${c[0]===sel?'selected':''}>${esc(c[0])}</option>`).join('')+
+    '<option value="__new__">+ নতুন ক্যাটাগরি / New category</option>'+
+    '<option value="__manage__">⚙ ক্যাটাগরি মুছুন / Delete categories</option>';
+}
+function sideModal(html){
+  let m=document.getElementById('catModal');
+  if(!m){m=document.createElement('div');m.id='catModal';m.className='modal';m.style.zIndex=40;document.body.appendChild(m);m.onclick=e=>{if(e.target===m)closeNewCat()}}
+  m.innerHTML=html;m.hidden=false;
+}
+function openCatManager(){
+  const rows=[...CATS,...INC_CATS].map(c=>`<div class="tx" data-lp="cat|${encodeURIComponent(c[0])}">
+    <i style="background:${c[3]}">${c[2]}</i>
+    <div class="g"><div>${esc(c[0])}</div><small>${c[0]==='Others'?bi('এটি মোছা যাবে না','Cannot be deleted'):bi('ধরে রাখুন বা ✕ চাপুন','Hold or tap ✕')}</small></div>
+    ${c[0]==='Others'?'':`<button class="chip del" style="width:auto;padding:4px 10px;margin:0" onclick="openCatDelete('${encodeURIComponent(c[0])}')">✕</button>`}</div>`).join('');
+  sideModal(`<div class="sheet"><h3>${bi('ক্যাটাগরি','Categories')}</h3>${rows}
+    <button class="chip" style="width:100%;margin-top:10px" onclick="closeNewCat()">${bi('বন্ধ','Close')}</button></div>`);
+}
+function openCatDelete(enc){
+  const name=decodeURIComponent(enc);
+  if(name==='Others'){toast(lang==='bn'?'Others মোছা যাবে না':'Others cannot be deleted');return}
+  const n=TX.filter(t=>t.c===name).length;
+  sideModal(`<div class="sheet"><h3>${bi('ক্যাটাগরি মুছবেন?','Delete category?')}</h3>
+    <div class="lbl">${esc(name)} · ${n} ${bi('টি লেনদেন Others-এ চলে যাবে','transactions will move to Others')}</div>
+    <button class="chip del" style="width:100%;margin-top:10px" onclick="deleteCategory('${enc}')">${bi('ডিলিট','Delete')}</button>
+    <button class="chip" style="width:100%;margin-top:8px" onclick="openCatManager()">${bi('বাতিল','Cancel')}</button></div>`);
+}
+function deleteCategory(enc){
+  const name=decodeURIComponent(enc);
+  if(name==='Others')return;
+  TX.forEach(t=>{if(t.c===name)t.c='Others'});
+  saveTX();
+  removeCatFrom(CATS,name);removeCatFrom(INC_CATS,name);
+  if(!CATS.some(x=>x[0]==='Others'))CATS.push(['Others','অন্যান্য','📌','#94A3B8']);
+  try{localStorage.setItem(CUSTOM_KEY,JSON.stringify(JSON.parse(localStorage.getItem(CUSTOM_KEY)||'[]').filter(c=>c[0]!==name)))}catch(e){}
+  try{const h=hiddenCats();if(!h.includes(name))h.push(name);localStorage.setItem(CATDEL_KEY,JSON.stringify(h))}catch(e){}
+  document.querySelectorAll('select').forEach(s=>{
+    if(['ec','xc','fc'].includes(s.id)){const v=s.value===name?'Others':s.value;s.innerHTML=catOptions(v,s.id==='fc');s.value=v}
+  });
+  closeNewCat();render();
+  toast(lang==='bn'?'ক্যাটাগরি মুছে ফেলা হয়েছে':'Category deleted');
+}
+
+/* Long press (hold about 0.6 s) on a transaction or category row. Moving the finger cancels it. */
+let lpArmed=null, lpSX=0, lpSY=0;
+function lpStart(x,y,el){
+  lpFired=false;clearTimeout(lpArmed);lpSX=x;lpSY=y;
+  lpArmed=setTimeout(()=>{lpArmed=null;lpFired=true;if(navigator.vibrate)navigator.vibrate(25);lpRun(el.dataset.lp)},600);
+}
+function lpMoved(x,y){if(lpArmed&&(Math.abs(x-lpSX)>12||Math.abs(y-lpSY)>12)){clearTimeout(lpArmed);lpArmed=null}}
+function lpStop(){clearTimeout(lpArmed);lpArmed=null}
+function lpRun(v){
+  const i=v.indexOf('|');const k=v.slice(0,i),val=v.slice(i+1);
+  if(k==='tx')openTxDelete(val);
+  else if(k==='cat')openCatDelete(val);
+}
+document.addEventListener('touchstart',e=>{
+  const el=e.target.closest('[data-lp]');
+  if(!el){lpFired=false;lpStop();return}
+  const t=e.touches[0];lpStart(t.clientX,t.clientY,el);
+},{passive:true});
+document.addEventListener('touchmove',e=>{const t=e.touches[0];lpMoved(t.clientX,t.clientY)},{passive:true});
+['touchend','touchcancel'].forEach(ev=>document.addEventListener(ev,lpStop,{passive:true}));
+document.addEventListener('mousedown',e=>{
+  if('ontouchstart' in window)return;
+  const el=e.target.closest('[data-lp]');
+  if(!el){lpFired=false;lpStop();return}
+  lpStart(e.clientX,e.clientY,el);
+});
+document.addEventListener('mousemove',e=>{if(!('ontouchstart' in window))lpMoved(e.clientX,e.clientY)});
+document.addEventListener('mouseup',lpStop);
+document.addEventListener('contextmenu',e=>{if(e.target.closest('[data-lp]'))e.preventDefault()});
+
+/* New category: a small in-app box (browser prompt() does not show inside the app) */
+function openNewCat(targetId,isFilter){
+  let m=document.getElementById('catModal');
+  if(!m){m=document.createElement('div');m.id='catModal';m.className='modal';m.style.zIndex=40;document.body.appendChild(m)}
+  m.innerHTML=`<div class="sheet"><h3>${bi('নতুন ক্যাটাগরি','New category')}</h3>
+    <label>${bi('নাম লিখুন (ছোট করে, যেমন: Others, Gym)','Type a name (short, e.g. Others, Gym)')}</label>
+    <input id="ncName" maxlength="20">
+    <button class="save" onclick="saveNewCat('${targetId}',${isFilter})">${bi('সেভ','Save')}</button>
+    <button class="chip" style="width:100%;margin-top:8px" onclick="closeNewCat()">${bi('বাতিল','Cancel')}</button></div>`;
+  m.hidden=false;
+  m.onclick=e=>{if(e.target===m)closeNewCat()};
+  setTimeout(()=>$('#ncName').focus(),50);
+}
+function closeNewCat(){const m=document.getElementById('catModal');if(m){m.hidden=true;m.innerHTML=''}}
+function saveNewCat(targetId,isFilter){
+  const n=addCategory($('#ncName').value||'');
+  if(!n)return toast(lang==='bn'?'নাম লিখুন':'Enter a name');
+  const sel=document.getElementById(targetId);
+  if(sel){sel.innerHTML=catOptions(n,isFilter);sel.value=n}
+  closeNewCat();
+  toast(lang==='bn'?'ক্যাটাগরি যোগ হয়েছে':'Category added');
+}
+
+/* Long press a transaction to delete it */
+let lpFired=false, lpTimer=null;
+document.addEventListener('pointerdown',e=>{
+  lpFired=false;clearTimeout(lpTimer);
+  const el=e.target.closest('[data-tx]');if(!el)return;
+  const id=el.dataset.tx;
+  lpTimer=setTimeout(()=>{lpFired=true;openTxDelete(id)},600);
+});
+['pointerup','pointercancel','pointermove'].forEach(ev=>document.addEventListener(ev,()=>clearTimeout(lpTimer),{passive:true}));
+function openTxDelete(id){
+  const t=TX.find(x=>x.id===id);if(!t)return;
+  openModal(`<div class="sheet"><h3>${bi('নোট মুছবেন?','Delete this note?')}</h3>
+    ${txRow(t)}
+    <button class="chip del" style="width:100%;margin-top:10px" onclick="deleteTx('${id}')">${bi('ডিলিট','Delete')}</button>
+    <button class="chip" style="width:100%;margin-top:8px" onclick="closeModal()">${bi('বাতিল','Cancel')}</button></div>`);
+}
 
 /* ============ Google sign-in and Google Drive auto backup ============ */
 /* STEP: Google Cloud থেকে পাওয়া Client ID এখানে বসান */
@@ -671,7 +1250,7 @@ function vAccount(){
   return `<div class="acc-wrap reveal">
     <div class="tp-tb"><button class="tp-btn" data-acc-back="1" aria-label="Back">←</button></div>
     <div class="zlogo">${[...'ZENVORYA'].map((c,i)=>`<span style="animation-delay:${i*110}ms">${c}</span>`).join('')}</div>
-    <div class="acc-box"><div class="sec" style="margin:0 0 10px">${bi('লগইন','Login')}</div>${btn('google',gdUser?'Sign out ('+gdUser.email+')':'Continue with Google',true)}${btn('apple','Apple',false)}</div>
+    <div class="acc-box"><div class="sec" style="margin:0 0 10px;justify-content:center">${bi('লগইন','Login')}</div>${btn('google',gdUser?'Sign out ('+gdUser.email+')':'Continue with Google',true)}${btn('apple','Apple',false)}</div>
     <div class="lbl" style="text-align:center;margin-top:12px">${bi('সাইন-ইন এখন ডেমো। আসল লগইনের জন্য Backend লাগবে।','Sign-in is a demo for now. Real sign-in needs a backend.')}</div>
   </div>`;
 }
@@ -704,7 +1283,7 @@ function vTplList(){
 }
 
 /* ============ Main views ============ */
-function vHome(){
+function vHomeOld(){
   const T=totals(),PV=prevTotals();
   return `
   <div class="topbar reveal">
@@ -739,7 +1318,7 @@ function vFinance(q){
   </button>
   <div ${todoOpen?'':'hidden'}>${vTodo()}${vTplList()}</div></div>`;
 }
-function vReports(q){
+function vReportsOld(q){
   const T=totals(),byCat={};
   TX.filter(t=>!isInc(t)).forEach(t=>byCat[t.c]=(byCat[t.c]||0)+t.a);
   const rows=Object.entries(byCat).sort((a,b)=>b[1]-a[1]).filter(([n])=>!q||n.toLowerCase().includes(q.toLowerCase())||catOf(n)[1].includes(q));
@@ -1082,6 +1661,10 @@ $('#acct').addEventListener('click',()=>{view='account';tplScreen=null;render();
 
 /* Start */
 loadTX();
+TX.forEach(t=>{if(!t.id)t.id=uid()});
+loadCustom();
+window.addEventListener('online',autoMonthReports);
+autoMonthReports();
 $('#splashSub').innerHTML=bi('স্বাগতম','Welcome');
 setTimeout(()=>$('#splash').classList.add('out'),2600);
 setTimeout(()=>$('#splash').remove(),3600);
